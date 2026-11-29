@@ -231,7 +231,17 @@
     }
 
     // طلب للسكريبت (JSONP) برد مضمون
-    function jsonp(params) {
+ // الطلب الأساسي: fetch من غير كوكيز (بيحل مشكلة الموبايل لما يكون فيه أكتر من حساب جوجل)، والطريقة القديمة احتياطي
+    async function jsonp(params) {
+      try {
+        const res = await fetch(scriptURL + '?' + new URLSearchParams({ ...params, t: Date.now() }), { credentials: 'omit' });
+        return await res.json();
+      } catch (e) {
+        return jsonpTag(params);
+      }
+    }
+
+    function jsonpTag(params) {
       return new Promise((resolve, reject) => {
         const cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
         const s = document.createElement('script');
