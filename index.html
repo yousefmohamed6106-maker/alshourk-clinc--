@@ -175,7 +175,7 @@
   </div>
 
   <script>
-    const scriptURL = "https://script.google.com/macros/s/AKfycbxsmZ6u1_8LzeB0gggTc81u-KqyJdqhpdtoyUDYtmnfcKnP1KG25eC46n7BXxs-RlHU/exec";
+    const scriptURL = "https://script.google.com/macros/s/AKfycbzWWY7aysxWS4UPQAsrp5PfD_da-Rlq8Yj9Rpwh7MyWYBjpPBkWrPIOSfHDylhEGIxRGw/exec";
     const clinicWhatsAppNumber = "201044629414";
     let selectedDepartment = '', selectedDoctor = '', selectedService = '', lastCode = '';
 
@@ -248,6 +248,7 @@
       const mode = $('age-mode').value;
       $('age-years').classList.toggle('hidden', mode !== 'years');
       $('age-months').classList.toggle('hidden', mode !== 'months');
+      $('age-monthsonly').classList.toggle('hidden', mode !== 'monthsonly');
       $('age-days').classList.toggle('hidden', mode !== 'days');
     }
 
@@ -265,6 +266,10 @@
         if (m) parts.push(`${m} شهر`);
         if (d) parts.push(`${d} يوم`);
         return parts.join(' و');
+      }
+     if (mode === 'monthsonly') {
+        const mo = n('age-mo');
+        return (Number.isInteger(mo) && mo >= 1 && mo <= 59) ? `${mo} شهر` : null;
       }
       const dd = n('age-dd');
       return (Number.isInteger(dd) && dd >= 1 && dd <= 365) ? `${dd} يوم` : null;
@@ -292,7 +297,7 @@
     }
 
     function resetAll() {
-      ['patient-name','patient-phone','age-y','age-m','age-d','age-dd','visit-time'].forEach(id => $(id).value = '');
+     ['patient-name','patient-phone','age-y','age-m','age-d','age-mo','age-dd','visit-time'].forEach(id => $(id).value = '');
       $('time-warn').style.display = 'none';
       $('age-mode').value = 'years'; onAgeMode();
       show('step-1');
