@@ -43,6 +43,7 @@
     .status-rejected { background: #fee2e2; color: #b91c1c; }
     .error-msg { color: #dc2626; font-size: 0.85rem; font-weight: 700; margin-top: 4px; display: none; }
     .hidden { display: none !important; }
+    @media print { body * { visibility: hidden; } #receipt, #receipt * { visibility: visible; } #receipt { position: absolute; top: 0; left: 0; width: 100%; } }
   </style>
 </head>
 <body>
@@ -134,6 +135,8 @@
         <div id="time-warn" class="error-msg"></div>
       </div>
 
+      <div id="price-box" class="hidden" style="background:#eef6ff;border:1.5px solid #bcd7f5;color:#0f3057;font-weight:800;padding:12px;border-radius:10px;text-align:center;margin-bottom:6px"></div>
+
       <button class="btn-submit" id="submit-btn" onclick="submitBooking()">
         <i class="fa-solid fa-paper-plane"></i>
         <span>تأكيد الحجز</span>
@@ -145,8 +148,9 @@
       <div class="step-header">
         <div class="step-title"><i class="fa-solid fa-circle-check"></i><span>تم تسجيل طلب الحجز</span></div>
       </div>
-      <p class="hint">احتفظ بكود الحجز، هتحتاجه للاستعلام عن حالة موعدك:</p>
-      <div class="code-box" id="done-code"></div>
+      <p class="hint">احتفظ بالإيصال وبكود الحجز، هتحتاجه للاستعلام عن حالة موعدك:</p>
+      <div id="receipt"></div>
+      <button class="btn-outline" onclick="window.print()"><i class="fa-solid fa-print"></i> طباعة / حفظ الإيصال</button>
       <a id="wa-link" class="btn-submit" target="_blank" rel="noopener">
         <i class="fa-brands fa-whatsapp" style="font-size:1.3rem;"></i>
         <span>إرسال التأكيد على الواتساب</span>
@@ -185,6 +189,46 @@
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    // ---- الأسعار ----
+    function priceFor(service, years) {
+      if (service.includes('Echo')) return years === null ? null : (years < 18 ? 400 : 350);
+      if (service.includes('ECG')) return 50;
+      return 450;
+    }
+    function priceLabel(service) {
+      if (service.includes('Echo')) return '350 جنيه (400 جنيه لأقل من 18 سنة)';
+      if (service.includes('ECG')) return '50 جنيه';
+      return '450 جنيه';
+    }
+    function getAgeYears() {
+      if ($('age-mode').value !== 'years') return getAge() ? 0 : null; // أقل من سنة
+      const y = Number($('age-y').value);
+      return (Number.isInteger(y) && y >= 1 && y <= 120) ? y : null;
+    }
+    function updatePrice() {
+      const box = $('price-box');
+      if (!box || !selectedService) return;
+      const p = priceFor(selectedService, getAgeYears());
+      box.textContent = p === null ? 'سعر الكشف: يظهر بعد إدخال السن' : `سعر الكشف: ${p} جنيه`;
+      box.classList.remove('hidden');
+    }
+    document.addEventListener('input', updatePrice);
+    document.addEventListener('change', updatePrice);
+
+    // ---- الإيصال ----
+    function receiptHTML(d) {
+      const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed #e2e8f0"><span style="color:#64748b;font-weight:700">${k}</span><span style="font-weight:800;text-align:left">${esc(v)}</span></div>`;
+      return `<div style="border:2px solid #1b4d89;border-radius:14px;padding:16px;background:#fff">
+        <div style="text-align:center;border-bottom:2px solid #d4af37;padding-bottom:10px;margin-bottom:6px">
+          <div style="font-size:1.25rem;font-weight:800;color:#0f3057">عيادة الشروق</div>
+          <div style="font-size:.85rem;color:#64748b;font-weight:700">للرعاية الطبية الشاملة — إيصال حجز</div>
+        </div>
+        <div style="text-align:center;font-size:1.7rem;font-weight:800;letter-spacing:2px;direction:ltr;color:#0f3057;padding:8px 0;background:#fffbea;border:2px dashed #d4af37;border-radius:10px;margin:8px 0">${esc(d.code)}</div>
+        ${row('اسم المريض', d.name)}${row('السن', d.age)}${row('نوع الكشف', d.service)}${row('سعر الكشف', d.price + ' جنيه')}${row('الموعد', d.day + ' - الساعة ' + d.time)}${row('العيادة', d.dept)}
+        <div style="text-align:center;font-size:.8rem;color:#64748b;margin-top:10px;font-weight:600">${esc(d.note)}</div>
+      </div>`;
+    }
 
     // طلب للسكريبت (JSONP) برد مضمون
     function jsonp(params) {
@@ -267,7 +311,7 @@
         if (d) parts.push(`${d} يوم`);
         return parts.join(' و');
       }
-     if (mode === 'monthsonly') {
+      if (mode === 'monthsonly') {
         const mo = n('age-mo');
         return (Number.isInteger(mo) && mo >= 1 && mo <= 59) ? `${mo} شهر` : null;
       }
@@ -283,8 +327,8 @@
       const container = $('services-container'); container.innerHTML = '';
       data.items.forEach(serviceName => {
         const div = document.createElement('div'); div.className = 'service-item';
-        div.onclick = () => { selectedService = serviceName; show('step-3'); };
-        div.innerHTML = `<span>${esc(serviceName)}</span><i class="fa-solid fa-chevron-left" style="color:var(--gold)"></i>`;
+        div.onclick = () => { selectedService = serviceName; show('step-3'); updatePrice(); };
+        div.innerHTML = `<span>${esc(serviceName)}<small style="display:block;color:#64748b;font-weight:600;margin-top:2px">${esc(priceLabel(serviceName))}</small></span><i class="fa-solid fa-chevron-left" style="color:var(--gold)"></i>`;
         container.appendChild(div);
       });
       show('step-2');
@@ -296,8 +340,8 @@
       show('step-status');
     }
 
-    function resetAll() {
-     ['patient-name','patient-phone','age-y','age-m','age-d','age-mo','age-dd','visit-time'].forEach(id => $(id).value = '');
+  function resetAll() {
+      ['patient-name','patient-phone','age-y','age-m','age-d','age-mo','age-dd','visit-time'].forEach(id => $(id).value = '');
       $('time-warn').style.display = 'none';
       $('age-mode').value = 'years'; onAgeMode();
       show('step-1');
@@ -324,15 +368,22 @@
       const btn = $('submit-btn'); btn.disabled = true;
       try {
         const dept = `${selectedDepartment} (${selectedDoctor})`;
-        const r = await jsonp({ action: 'add', name, age, phone, dept, service: selectedService, day, time });
+        const svcName = selectedService.split(' - ')[0];
+        const price = priceFor(svcName, getAgeYears());
+        const r = await jsonp({ action: 'add', name, age, phone, dept, service: `${svcName} - ${price} جنيه`, day, time });
         if (!r.ok) throw new Error(r.error);
         lastCode = r.code;
-        $('done-code').textContent = r.code;
-        const msg = `طلب حجز جديد في *عيادة الشروق*:\n\n🔖 *كود الحجز:* ${r.code}\n👤 *اسم المريض:* ${name}\n🎂 *السن:* ${age}\n📞 *رقم الهاتف:* ${phone}\n🏥 *العيادة والطبيب:* ${dept}\n🩺 *نوع الكشف:* ${selectedService}\n⏰ *الموعد المطلوب:* ${day} الساعة ${time}\n\nيرجى تأكيد الحجز.`;
+        $('receipt').innerHTML = receiptHTML({ code: r.code, name, age, service: svcName, price, dept, day, time, note: 'الموعد قيد مراجعة العيادة. احتفظ بالكود للاستعلام عن حالة حجزك.' });
+        const msg = `طلب حجز جديد في *عيادة الشروق*:\n\n🔖 *كود الحجز:* ${r.code}\n👤 *اسم المريض:* ${name}\n🎂 *السن:* ${age}\n📞 *رقم الهاتف:* ${phone}\n🏥 *العيادة والطبيب:* ${dept}\n🩺 *نوع الكشف:* ${svcName} (${price} جنيه)\n⏰ *الموعد المطلوب:* ${day} الساعة ${time}\n\nيرجى تأكيد الحجز.`;
         $('wa-link').href = `https://api.whatsapp.com/send?phone=${clinicWhatsAppNumber}&text=${encodeURIComponent(msg)}`;
         show('step-done');
       } catch (e) {
-        alert('تعذر إرسال الحجز، تأكد من الإنترنت وحاول مرة أخرى.');
+        if (e.message === 'slot_taken') {
+          $('time-warn').textContent = 'نعتذر، هذا الموعد محجوز لمريض آخر. نرجو التكرّم باختيار موعد آخر.';
+          $('time-warn').style.display = 'block';
+        } else {
+          alert('تعذر إرسال الحجز، تأكد من الإنترنت وحاول مرة أخرى.');
+        }
       } finally {
         btn.disabled = false;
       }
@@ -355,6 +406,7 @@
         if (b.status === 'pending') badge = `<div class="status-badge status-pending">⏳ قيد الانتظار لمراجعة الريسبشن</div>`;
         else if (b.status === 'approved') badge = `<div class="status-badge status-approved">✅ تم قبول الموعد وتأكيده من العيادة</div>`;
         else if (b.status === 'rejected') badge = `<div class="status-badge status-rejected">❌ تم تعديل/تأجيل الموعد</div>`;
+        else if (b.status === 'done') badge = `<div class="status-badge status-approved">✅ تم الكشف</div>`;
         const note = b.note ? `<p style="margin-top:8px; font-weight:700; color:${b.status === 'rejected' ? '#b91c1c' : '#15803d'};">ملاحظة العيادة: ${esc(b.note)}</p>` : '';
         res.innerHTML = `
           <strong>اسم المريض:</strong> ${esc(b.name)}<br>
