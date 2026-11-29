@@ -351,3 +351,13 @@
           <strong>اسم المريض:</strong> ${esc(b.name)}<br>
           <strong>السن:</strong> ${esc(b.age)}<br>
           <strong>العيادة:</strong> ${esc(b.dept)}<br>
+          <strong>الكشف:</strong> ${esc(b.service)}<br>
+          <strong>الموعد المطلوب:</strong> ${esc(b.day)} الساعة ${esc(b.time)}<br>
+          <div style="margin-top:10px;">${badge}${note}</div>`;
+      } catch (e) {
+        res.innerHTML = `<span style="color:#dc2626; font-weight:700;">تعذر الاتصال، حاول مرة أخرى.</span>`;
+      }
+    }
+  </script>
+</body>
+</html>
